@@ -11,6 +11,7 @@ from custom_components.savanthost.const import (
 from custom_components.savanthost.models import (
     SavantConfiguration,
     SavantHostData,
+    SavantLightingDevice,
     SavantLightingScene,
     SavantLoad,
     SavantThermostat,
@@ -23,6 +24,7 @@ from custom_components.savanthost.models import (
     parse_avc_state_update,
     parse_lighting_scenes,
     parse_load_level_value,
+    parse_loads,
     parse_module_get_response,
     parse_module_level_at_offset,
     parse_service_request,
@@ -53,6 +55,97 @@ def test_compute_load_hex_address() -> None:
     assert compute_load_hex_address("005", 0) == "50000"
     assert compute_load_hex_address("005", 1) == "50001"
     assert compute_load_hex_address("002", 0) == "20000"
+
+
+def test_parse_loads_includes_switch_mode_and_uses_type() -> None:
+    """Test parse_loads includes switch-mode devices;brightness comes from load type."""
+    devices = {
+        "dimmer-device": SavantLightingDevice(
+            device_id="dimmer-device",
+            room_id="room-1",
+            name="Kitchen Dimmer",
+            address="001",
+            dimmer_is_switch=False,
+        ),
+        "switch-device": SavantLightingDevice(
+            device_id="switch-device",
+            room_id="room-1",
+            name="Garage Keypad",
+            address="005",
+            dimmer_is_switch=True,
+        ),
+        "paddle-switch": SavantLightingDevice(
+            device_id="paddle-switch",
+            room_id="room-1",
+            name="Closet Lights",
+            address="006",
+            dimmer_is_switch=False,
+        ),
+    }
+    loads = parse_loads(
+        [
+            {
+                "loadID": "load-dimmer",
+                "deviceID": "dimmer-device",
+                "roomID": "room-1",
+                "name": "Kitchen Downlights",
+                "offset": 0,
+                "type": 0,
+                "isWired": True,
+                "min": 0,
+                "max": 100,
+            },
+            {
+                "loadID": "load-keypad-switch",
+                "deviceID": "switch-device",
+                "roomID": "room-1",
+                "name": "Garage Downlights",
+                "offset": 0,
+                "type": 1,
+                "isWired": True,
+                "min": 0,
+                "max": 100,
+            },
+            {
+                "loadID": "load-paddle-switch",
+                "deviceID": "paddle-switch",
+                "roomID": "room-1",
+                "name": "Closet Lights",
+                "offset": 0,
+                "type": 1,
+                "isWired": True,
+                "min": 0,
+                "max": 100,
+            },
+            {
+                "loadID": "load-missing-device",
+                "deviceID": "unknown-device",
+                "roomID": "room-1",
+                "name": "Orphan Load",
+                "offset": 0,
+                "type": 0,
+                "isWired": True,
+            },
+            {
+                "loadID": "load-unwired",
+                "deviceID": "dimmer-device",
+                "roomID": "room-1",
+                "name": "Keypad Load 1",
+                "offset": 0,
+                "type": 0,
+                "isWired": False,
+            },
+        ],
+        devices,
+    )
+
+    assert set(loads) == {"load-dimmer", "load-keypad-switch", "load-paddle-switch"}
+    assert loads["load-dimmer"].supports_brightness is True
+    assert loads["load-dimmer"].hex_address == "10000"
+    assert loads["load-keypad-switch"].supports_brightness is False
+    assert loads["load-keypad-switch"].name == "Garage Downlights"
+    assert loads["load-keypad-switch"].device_address == "005"
+    assert loads["load-paddle-switch"].supports_brightness is False
 
 
 def test_parse_module_level_at_offset() -> None:
