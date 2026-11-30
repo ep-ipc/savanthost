@@ -238,7 +238,8 @@ def parse_loads(
     loads_data: list[dict[str, Any]],
     devices: dict[str, SavantLightingDevice],
 ) -> dict[str, SavantLoad]:
-    """Parse and filter lighting loads.
+    """
+    Parse and filter lighting loads.
 
     Includes wired loads for any known lighting device (including switch-mode
     and keypad-owned loads). Dimmability comes from load type: 0 = dimmable,
