@@ -238,15 +238,23 @@ def parse_loads(
     loads_data: list[dict[str, Any]],
     devices: dict[str, SavantLightingDevice],
 ) -> dict[str, SavantLoad]:
-    """Parse and filter lighting loads."""
+    """
+    Parse and filter lighting loads.
+
+    Includes wired loads for any known lighting device (including switch-mode
+    and keypad-owned loads). Dimmability comes from load type: 0 = dimmable,
+    1 = switch. Unwired placeholder loads and loads without a device are skipped.
+    """
     loads: dict[str, SavantLoad] = {}
     for load_data in loads_data:
         load_id = load_data["loadID"]
         if load_id in loads:
             continue
+        if load_data.get("isWired") is False:
+            continue
         device_id = load_data["deviceID"]
         device = devices.get(device_id)
-        if device is None or device.dimmer_is_switch:
+        if device is None:
             continue
         offset = int(load_data.get("offset", 0))
         loads[load_id] = SavantLoad(
@@ -257,7 +265,7 @@ def parse_loads(
             offset=offset,
             device_address=device.address,
             hex_address=compute_load_hex_address(device.address, offset),
-            supports_brightness=load_data.get("max", 100) != load_data.get("min", 0),
+            supports_brightness=load_data.get("type", 0) == 0,
         )
     return loads
 
